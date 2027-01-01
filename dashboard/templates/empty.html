@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <title>Test Dashboard</title>
+  <style>
+    body { background: #0f1117; color: #e2e8f0; font-family: 'Segoe UI', system-ui, sans-serif;
+           display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; }
+    h1 { font-size: 22px; margin-bottom: 12px; }
+    p  { color: #8892aa; margin-bottom: 24px; }
+    form button { padding: 10px 22px; background: #6366f1; color: #fff; border: none;
+                  border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>No runs imported yet</h1>
+  <p>Run <code>pytest</code> first, then import the report.</p>
+  <form method="post" action="/ingest">
+    <button type="submit">Import reports/report.html</button>
+  </form>
+</body>
+</html>

@@ -20,3 +20,6 @@ reports/*.xml
 # OS
 .DS_Store
 Thumbs.db
+
+# Dashboard SQLite database (generated)
+dashboard/results.db

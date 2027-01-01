@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Test Results – Run #{{ run.id }}</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+  <style>
+    /* ── Reset & tokens ─────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:       #0f1117;
+      --surface:  #1a1d27;
+      --card:     #21263a;
+      --border:   #2e3350;
+      --text:     #e2e8f0;
+      --muted:    #8892aa;
+      --passed:   #22c55e;
+      --failed:   #ef4444;
+      --skipped:  #f59e0b;
+      --error:    #f97316;
+      --accent:   #6366f1;
+      --radius:   10px;
+    }
+    body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; font-size: 14px; min-height: 100vh; }
+
+    /* ── Layout ─────────────────────────────────────────────────── */
+    .layout { display: grid; grid-template-columns: 230px 1fr; min-height: 100vh; }
+
+    /* ── Sidebar ─────────────────────────────────────────────────── */
+    .sidebar { background: var(--surface); border-right: 1px solid var(--border); padding: 24px 16px; display: flex; flex-direction: column; gap: 8px; }
+    .sidebar__logo { font-size: 17px; font-weight: 700; color: var(--text); padding: 0 8px 16px; display: flex; align-items: center; gap: 10px; }
+    .sidebar__logo svg { flex-shrink: 0; }
+    .sidebar__section { font-size: 10px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); padding: 12px 8px 4px; }
+    .run-link { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-radius: 7px; text-decoration: none; color: var(--muted); font-size: 13px; transition: background .15s; }
+    .run-link:hover { background: var(--card); color: var(--text); }
+    .run-link.active { background: var(--accent); color: #fff; }
+    .run-link__badge { font-size: 11px; background: rgba(255,255,255,.12); border-radius: 4px; padding: 1px 6px; }
+    .run-link.active .run-link__badge { background: rgba(255,255,255,.25); }
+    .ingest-btn { margin-top: auto; width: 100%; padding: 10px; background: var(--accent); color: #fff; border: none; border-radius: 7px; font-size: 13px; font-weight: 600; cursor: pointer; transition: opacity .15s; }
+    .ingest-btn:hover { opacity: .85; }
+
+    /* ── Main ────────────────────────────────────────────────────── */
+    .main { padding: 32px; overflow-x: auto; }
+    .page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; flex-wrap: wrap; gap: 12px; }
+    .page-title { font-size: 22px; font-weight: 700; }
+    .page-meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
+
+    /* ── Stat cards ─────────────────────────────────────────────── */
+    .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; margin-bottom: 28px; }
+    .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; }
+    .stat-card__label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 6px; }
+    .stat-card__value { font-size: 28px; font-weight: 700; line-height: 1; }
+    .stat-card__value.passed  { color: var(--passed); }
+    .stat-card__value.failed  { color: var(--failed); }
+    .stat-card__value.skipped { color: var(--skipped); }
+    .stat-card__value.error   { color: var(--error); }
+    .stat-card__value.neutral { color: var(--text); }
+
+    /* ── Charts row ─────────────────────────────────────────────── */
+    .charts { display: grid; grid-template-columns: 260px 1fr; gap: 14px; margin-bottom: 28px; }
+    .chart-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+    .chart-card__title { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; margin-bottom: 16px; }
+    .doughnut-wrap { position: relative; height: 200px; display: flex; justify-content: center; }
+    .trend-wrap { position: relative; height: 200px; }
+
+    /* ── Progress bar for pass rate ─────────────────────────────── */
+    .progress-bar { height: 6px; background: var(--border); border-radius: 3px; margin-top: 12px; overflow: hidden; }
+    .progress-bar__fill { height: 100%; border-radius: 3px; background: var(--passed); transition: width .4s; }
+
+    /* ── Filters ─────────────────────────────────────────────────── */
+    .toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+    .search-box { flex: 1; min-width: 200px; background: var(--card); border: 1px solid var(--border); border-radius: 7px; padding: 8px 14px; color: var(--text); font-size: 13px; outline: none; transition: border-color .15s; }
+    .search-box:focus { border-color: var(--accent); }
+    .filter-select { background: var(--card); border: 1px solid var(--border); border-radius: 7px; padding: 8px 12px; color: var(--text); font-size: 13px; outline: none; cursor: pointer; }
+    .filter-btn { padding: 8px 16px; background: var(--accent); color: #fff; border: none; border-radius: 7px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .clear-btn { padding: 8px 14px; background: transparent; color: var(--muted); border: 1px solid var(--border); border-radius: 7px; font-size: 13px; cursor: pointer; text-decoration: none; }
+
+    /* ── Results table ───────────────────────────────────────────── */
+    .table-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+    table { width: 100%; border-collapse: collapse; }
+    thead th { background: var(--surface); padding: 11px 16px; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); white-space: nowrap; border-bottom: 1px solid var(--border); }
+    tbody tr { border-bottom: 1px solid var(--border); transition: background .1s; cursor: pointer; }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: rgba(99,102,241,.07); }
+    tbody td { padding: 12px 16px; vertical-align: middle; }
+    .badge { display: inline-block; padding: 2px 10px; border-radius: 4px; font-size: 12px; font-weight: 600; }
+    .badge.Passed  { background: rgba(34,197,94,.15);  color: var(--passed); }
+    .badge.Failed  { background: rgba(239,68,68,.15);  color: var(--failed); }
+    .badge.Skipped { background: rgba(245,158,11,.15); color: var(--skipped); }
+    .badge.Error   { background: rgba(249,115,22,.15); color: var(--error); }
+    .test-name { font-weight: 500; }
+    .class-name { color: var(--muted); font-size: 12px; margin-top: 2px; }
+    .duration { color: var(--muted); font-size: 12px; font-family: monospace; }
+    .log-row { display: none; }
+    .log-row td { padding: 0 16px 14px; }
+    .log-box { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 12px 14px; font-family: monospace; font-size: 12px; color: var(--muted); white-space: pre-wrap; max-height: 140px; overflow-y: auto; }
+    .log-row.visible { display: table-row; }
+
+    /* ── Flash messages ─────────────────────────────────────────── */
+    .flash { padding: 12px 18px; border-radius: 7px; margin-bottom: 20px; font-size: 13px; }
+    .flash.success { background: rgba(34,197,94,.15); color: var(--passed); border: 1px solid rgba(34,197,94,.3); }
+    .flash.error   { background: rgba(239,68,68,.15);  color: var(--failed); border: 1px solid rgba(239,68,68,.3); }
+
+    /* ── Empty state ─────────────────────────────────────────────── */
+    .empty-state { text-align: center; padding: 60px 20px; color: var(--muted); }
+    .empty-state svg { width: 48px; height: 48px; margin-bottom: 16px; opacity: .4; }
+
+    /* ── Responsive ─────────────────────────────────────────────── */
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+      .charts { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="layout">
+
+  <!-- ── Sidebar ── -->
+  <aside class="sidebar">
+    <div class="sidebar__logo">
+      <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+      </svg>
+      Test Dashboard
+    </div>
+
+    <div class="sidebar__section">Runs</div>
+
+    {% for r in all_runs %}
+    <a href="{{ url_for('run_detail', run_id=r.id) }}"
+       class="run-link {% if r.id == current_run_id %}active{% endif %}">
+      <span>#{{ r.id }} &nbsp;{{ r.generated[:10] }}</span>
+      <span class="run-link__badge">{{ r.passed }}/{{ r.total }}</span>
+    </a>
+    {% endfor %}
+
+    <form method="post" action="{{ url_for('do_ingest') }}" style="margin-top:auto;padding-top:16px">
+      <button type="submit" class="ingest-btn">↻ Re-import Report</button>
+    </form>
+  </aside>
+
+  <!-- ── Main ── -->
+  <main class="main">
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}
+      <div class="flash {{ cat }}">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <div class="page-header">
+      <div>
+        <div class="page-title">Run #{{ run.id }}</div>
+        <div class="page-meta">{{ run.generated }} &nbsp;·&nbsp; {{ run.report_file }}</div>
+      </div>
+      <div style="text-align:right">
+        <div style="font-size:13px;color:var(--muted)">Pass rate</div>
+        <div style="font-size:26px;font-weight:700;color:{% if pass_rate==100 %}var(--passed){% elif pass_rate>=50 %}var(--skipped){% else %}var(--failed){% endif %}">
+          {{ pass_rate }}%
+        </div>
+        <div class="progress-bar" style="width:140px">
+          <div class="progress-bar__fill" style="width:{{ pass_rate }}%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Stat cards ── -->
+    <div class="stats">
+      <div class="stat-card">
+        <div class="stat-card__label">Total</div>
+        <div class="stat-card__value neutral">{{ run.total }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-card__label">Passed</div>
+        <div class="stat-card__value passed">{{ run.passed }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-card__label">Failed</div>
+        <div class="stat-card__value failed">{{ run.failed }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-card__label">Skipped</div>
+        <div class="stat-card__value skipped">{{ run.skipped }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-card__label">Errors</div>
+        <div class="stat-card__value error">{{ run.errors }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-card__label">Duration</div>
+        <div class="stat-card__value neutral" style="font-size:20px">{{ run.duration_s }}s</div>
+      </div>
+    </div>
+
+    <!-- ── Charts ── -->
+    <div class="charts">
+      <div class="chart-card">
+        <div class="chart-card__title">Result Distribution</div>
+        <div class="doughnut-wrap">
+          <canvas id="doughnutChart"></canvas>
+        </div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-card__title">Pass Rate Trend (last 10 runs)</div>
+        <div class="trend-wrap">
+          <canvas id="trendChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Filter / search ── -->
+    <form method="get" action="{{ url_for('run_detail', run_id=run.id) }}">
+      <div class="toolbar">
+        <input class="search-box" type="text" name="search"
+               placeholder="Search test or class name…"
+               value="{{ search }}"/>
+        <select class="filter-select" name="result">
+          <option value="">All results</option>
+          {% for opt in result_options %}
+          <option value="{{ opt }}" {% if result_filter==opt %}selected{% endif %}>{{ opt }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="filter-btn">Filter</button>
+        <a href="{{ url_for('run_detail', run_id=run.id) }}" class="clear-btn">Clear</a>
+      </div>
+    </form>
+
+    <!-- ── Results table ── -->
+    <div class="table-card">
+      {% if results %}
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Result</th>
+            <th>Class</th>
+            <th>Test Name</th>
+            <th>Duration</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in results %}
+          <tr onclick="toggleLog('log-{{ loop.index }}')">
+            <td style="color:var(--muted);font-size:12px">{{ loop.index }}</td>
+            <td><span class="badge {{ t.result }}">{{ t.result }}</span></td>
+            <td class="class-name">{{ t.class_name }}</td>
+            <td><div class="test-name">{{ t.test_name }}</div></td>
+            <td class="duration">{{ t.duration }}</td>
+          </tr>
+          <tr class="log-row" id="log-{{ loop.index }}">
+            <td colspan="5">
+              <div class="log-box">{{ t.log }}</div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty-state">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <div>No tests match your filter.</div>
+      </div>
+      {% endif %}
+    </div>
+
+  </main>
+</div>
+
+<script>
+// ── Chart data from API ─────────────────────────────────────────────────────
+const RUN_ID = {{ run.id }};
+fetch(`/run/${RUN_ID}/api/data`)
+  .then(r => r.json())
+  .then(data => {
+    buildDoughnut(data.distribution);
+    buildTrend(data.trend);
+  });
+
+const COLORS = {
+  Passed:  '#22c55e',
+  Failed:  '#ef4444',
+  Skipped: '#f59e0b',
+  Error:   '#f97316',
+  XFailed: '#a855f7',
+  XPassed: '#3b82f6',
+  Rerun:   '#64748b',
+};
+
+function buildDoughnut(distribution) {
+  const labels = distribution.map(d => d.result);
+  const values = distribution.map(d => d.cnt);
+  const colors = labels.map(l => COLORS[l] || '#64748b');
+  new Chart(document.getElementById('doughnutChart'), {
+    type: 'doughnut',
+    data: { labels, datasets: [{ data: values, backgroundColor: colors, borderWidth: 0, hoverOffset: 4 }] },
+    options: {
+      cutout: '70%',
+      plugins: {
+        legend: { position: 'right', labels: { color: '#8892aa', font: { size: 12 }, boxWidth: 12, padding: 12 } },
+        tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${ctx.parsed}` } }
+      }
+    }
+  });
+}
+
+function buildTrend(trend) {
+  const reversed = [...trend].reverse();
+  const labels = reversed.map(r => `#${r.id}`);
+  const rates  = reversed.map(r => r.pass_rate);
+  new Chart(document.getElementById('trendChart'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Pass rate %',
+        data: rates,
+        borderColor: '#6366f1',
+        backgroundColor: 'rgba(99,102,241,.12)',
+        tension: .35,
+        fill: true,
+        pointBackgroundColor: '#6366f1',
+        pointRadius: 4,
+      }]
+    },
+    options: {
+      scales: {
+        x: { ticks: { color: '#8892aa', font:{size:11} }, grid: { color: 'rgba(255,255,255,.05)' } },
+        y: { min: 0, max: 100, ticks: { color: '#8892aa', font:{size:11}, callback: v => v + '%' }, grid: { color: 'rgba(255,255,255,.05)' } },
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => ` ${ctx.parsed.y}%` } }
+      }
+    }
+  });
+}
+
+// ── Row toggle ──────────────────────────────────────────────────────────────
+function toggleLog(id) {
+  const row = document.getElementById(id);
+  row.classList.toggle('visible');
+}
+</script>
+</body>
+</html>
